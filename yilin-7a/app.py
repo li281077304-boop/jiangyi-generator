@@ -23,7 +23,7 @@ def app():
     paths, result = (), None
     selection = tk.StringVar(value="可多选原下载 ZIP，也可选解压后的文件夹。")
     status = tk.StringVar(value="等待选择资料。")
-    output = tk.StringVar(value=str(default))
+    output = tk.StringVar(value=os.environ.get("YILIN_OUTPUT_PARENT", str(default)))
     frame = ttk.Frame(win, padding=24)
     frame.pack(fill="both", expand=True)
     ttk.Label(frame, text="译林七上 · 三专题讲义", font=("TkDefaultFont", 21, "bold")).pack(anchor="w")

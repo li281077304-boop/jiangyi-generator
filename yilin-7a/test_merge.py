@@ -5,10 +5,11 @@ import unittest
 from zipfile import ZipFile
 
 from docx import Document
+from docx.opc.constants import RELATIONSHIP_TYPE
 from PIL import Image
 
 from corpus_qa import body, images
-from merge import discover, InputError, plan, run, TOPICS, EDITIONS
+from merge import discover, InputError, merge_edition, run, Source, TOPICS, EDITIONS
 
 
 def fixture(unit, topic, edition, marker=""):
@@ -82,6 +83,41 @@ class TestMerge(unittest.TestCase):
         loose.write_bytes(fixture(3, TOPICS[0], "原卷版", "difference"))
         with self.assertRaisesRegex(InputError, "不同版本"):
             discover([path, loose])
+
+    def test_first_topic_missing_numbering_part(self):
+        docs = []
+        for topic in TOPICS:
+            d = Document()
+            d.add_paragraph(topic)
+            if topic == TOPICS[0]:
+                rel = next(r for r in d.part.rels.values() if r.reltype == RELATIONSHIP_TYPE.NUMBERING)
+                del d.part.rels[rel.rId]
+                # Model a valid source with no numbering *and* no dangling
+                # list references in Word's default bundled style catalogs.
+                from docx.opc.packuri import PackURI
+                from docx.oxml import parse_xml
+                from docx.oxml.ns import qn
+                for part in d.part.package.parts:
+                    if part.partname not in {PackURI("/word/styles.xml"), PackURI("/word/stylesWithEffects.xml")}:
+                        continue
+                    root = part.element if hasattr(part, "element") else parse_xml(part.blob)
+                    for node in list(root.iter(qn("w:numPr"))):
+                        node.getparent().remove(node)
+                    if not hasattr(part, "element"):
+                        from lxml import etree
+                        part._blob = etree.tostring(root)
+            else:
+                p = d.add_paragraph("Numbered exercise")
+                p._p.get_or_add_pPr().get_or_add_numPr().get_or_add_numId().val = 1
+            buf = BytesIO()
+            d.save(buf)
+            docs.append(Source(topic, topic, buf.getvalue(), b""))
+        out = self.base / "regression.docx"
+        merge_edition(docs, out)
+        result = Document(out)
+        nums = [p._p.pPr.numPr.numId.val for p in result.paragraphs
+                if p.text == "Numbered exercise"]
+        self.assertEqual(len(set(nums)), 2)
 
     def test_no_input(self):
         with self.assertRaisesRegex(InputError, "没找到"):

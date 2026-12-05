@@ -12,7 +12,11 @@ import unicodedata
 from zipfile import ZipFile, BadZipFile
 
 from docx import Document
+from docx.opc.constants import CONTENT_TYPE, RELATIONSHIP_TYPE
+from docx.opc.packuri import PackURI
+from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
+from docx.parts.numbering import NumberingPart
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] /
                        "v1.2-xml-experiment/res/app"))
@@ -137,6 +141,19 @@ def images(doc):
 
 
 
+def ensure_numbering_part(doc):
+    # Some source vocabulary documents have no list definitions at all.
+    # python-docx cannot lazily create that part, but later topics can need it.
+    part = doc.part
+    try:
+        part.part_related_by(RELATIONSHIP_TYPE.NUMBERING)
+    except KeyError:
+        name = PackURI("/word/numbering.xml")
+        numbering = NumberingPart(name, CONTENT_TYPE.WML_NUMBERING,
+                                  OxmlElement("w:numbering"), part.package)
+        part.relate_to(numbering, RELATIONSHIP_TYPE.NUMBERING)
+
+
 def merge_edition(sources, output):
     docs = [Document(BytesIO(s.data)) for s in sources]
     if any(len(d.sections) != 1 for d in docs):
@@ -144,6 +161,7 @@ def merge_edition(sources, output):
     expected_text = sum((body(d) for d in docs), [])
     expected_images = sum((images(d) for d in docs), Counter())
     first = docs[0]
+    ensure_numbering_part(first)
     for doc, src in zip(docs[1:], sources[1:]):
         blocks, report = BlockImporter(doc, first).import_blocks(list(doc.element.body))
         if report["unsupported"]:
