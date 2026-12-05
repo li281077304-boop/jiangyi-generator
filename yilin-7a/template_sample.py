@@ -8,6 +8,7 @@ from docx import Document
 from docx.enum.style import WD_STYLE_TYPE
 from docx.oxml.ns import qn
 from docx.shared import Pt
+from pagination import flow_template_table
 from merge import (
     BlockImporter, EDITIONS, InputError, TOPICS, body, discover, ensure_numbering_part,
     images, plan, validate_package,
@@ -144,6 +145,8 @@ def one_edition(items, edition, title, output):
     note = target.add_paragraph("素材来源：学科网《七年级英语知识点梳理与巩固（译林版2024）》Unit 1。")
     note.paragraph_format.space_before = Pt(9)
     note.runs[0].font.size = Pt(9)
+
+    flow_template_table(form._tbl)
 
     before_text = body(target)
     before_images = images(target)

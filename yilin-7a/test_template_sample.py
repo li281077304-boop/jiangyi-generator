@@ -28,16 +28,16 @@ class TemplateSampleTest(unittest.TestCase):
                 assert "七年级" in d.tables[0].rows[0].cells[-1].text
                 original = Document(TEMPLATE).tables[0]
                 self.assertEqual(len(d.tables), 1)
-                self.assertEqual(len(d.tables[0].rows), len(original.rows))
+                self.assertGreater(len(d.tables[0].rows), len(original.rows))
                 self.assertEqual(
-                    [(x.tag, dict(x.attrib)) for x in d.tables[0]._tbl.tblPr.find(qn("w:tblBorders"))],
-                    [(x.tag, dict(x.attrib)) for x in original._tbl.tblPr.find(qn("w:tblBorders"))],
+                    [(x.tag, dict(x.attrib)) for x in d.tables[0]._tbl.tblPr.find(qn("w:tblBorders")) if x.tag != qn("w:insideH")],
+                    [(x.tag, dict(x.attrib)) for x in original._tbl.tblPr.find(qn("w:tblBorders")) if x.tag != qn("w:insideH")],
                 )
-                cell = d.tables[0].rows[-1].cells[0]
-                self.assertEqual(len(cell.tables), 3)
-                self.assertEqual(tuple(p.text for p in cell.paragraphs if p.text in MODULES), MODULES)
-                self.assertEqual(sum(1 for n in cell._tc.iter(qn("w:drawing"))), 6)
-                nodes = list(cell._tc)
+                cells = [row.cells[0] for row in d.tables[0].rows[5:]]
+                self.assertEqual(sum(len(cell.tables) for cell in cells), 3)
+                self.assertEqual(tuple(p.text for cell in cells for p in cell.paragraphs if p.text in MODULES), MODULES)
+                self.assertEqual(sum(1 for cell in cells for n in cell._tc.iter(qn("w:drawing"))), 6)
+                nodes = [node for cell in cells for node in cell._tc]
                 bounds = [next(i for i,b in enumerate(nodes) if text(b)==title) for title in MODULES]
                 sections = [" ".join(text(b) for b in nodes[a:i]) for a,i in zip(bounds, bounds[1:]+[len(nodes)])]
                 chunks = [sections[i] for i in (2, 3, 5)]
