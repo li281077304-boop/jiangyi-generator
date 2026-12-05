@@ -10,7 +10,7 @@
   <script defer src="{{ url_for('static', filename='vendor/lucide.min.js') }}"></script>
   <script defer src="{{ url_for('static', filename='workspace.js') }}"></script>
 </head>
-<body>
+<body{% if yilin_mode %} data-yilin-mode="unit1"{% endif %}>
   <a href="#mainContent" class="skip-link">跳到工作区</a>
   <div class="app-shell">
     <aside class="sidebar" aria-label="工作台导航">

@@ -28,6 +28,7 @@
   };
   var MAX_BYTES = 500 * 1024 * 1024;
   var state = {files: [], undo: [], jobs: [], selectedSubject: "数学", templateType: "1v1", currentJob: null, pollTimer: null, elapsedTimer: null, startedAt: 0, previewTemplate: "1v1"};
+  var yilin = document.body.dataset.yilinMode === "unit1";
   var $ = function (id) { return document.getElementById(id); };
 
   function refreshIcons(root) {
@@ -119,6 +120,23 @@
     applyCompact();
     selectSubject(state.selectedSubject, true);
     setTemplate(state.templateType, true);
+    if (yilin) setupYilin();
+  }
+  function setupYilin() {
+    $("workspaceView").querySelector("h1").textContent = "译林七上 · Unit 1 样张";
+    $("drop").querySelector(".drop-meta").textContent = "Unit 1 原下载 ZIP 或配套 DOCX · 总计不超过 40 MB";
+    $("docxMode").closest(".pairing-row").hidden = true;
+    $("subjectGrid").hidden = true;
+    setText("subjectLabel", "初中英语 · 七年级上册");
+    $("eduLevel").closest(".field-grid").hidden = true;
+    $("handoutType").closest(".field-grid").hidden = true;
+    $("splitMode").closest("label").hidden = true;
+    $("resetConfig").hidden = true;
+    document.querySelectorAll('[data-template="class"], [data-use-template="class"], [data-preview="class"]').forEach(function (e) { e.disabled = true; });
+    selectSubject("英语", true);
+    $("eduLevel").value = "初中"; updateGrades("七年级"); $("gradeSelect").value = "七年级";
+    $("handoutType").value = "同步讲义";
+    setTemplate("1v1", true);
   }
   function savePrefs() {
     var prefs = {subject: state.selectedSubject, eduLevel: $("eduLevel").value, grade: $("gradeSelect").value, handoutType: $("handoutType").value, academicYear: $("academicYear").value, templateType: state.templateType, splitMode: $("splitMode").value, docxMode: $("docxMode").value, compactFiles: $("compactFiles").checked};
@@ -143,6 +161,7 @@
     updateFilename();
   }
   function setTemplate(template, quiet) {
+    if (yilin) template = "1v1";
     state.templateType = template;
     document.querySelectorAll("[data-template]").forEach(function (button) { button.setAttribute("aria-pressed", button.dataset.template === template ? "true" : "false"); });
     var isClass = template === "class";
@@ -157,10 +176,11 @@
     updateSplitExplainer();
   }
   function updateFilename() {
+    if (yilin) { setText("filenamePreview", "Unit 01 This is me · 学生版／教师解析版"); return; }
     setText("filenamePreview", $("academicYear").value + "_" + $("gradeSelect").value + "_" + state.selectedSubject + "_专题名_" + $("handoutType").value + "_教师版.docx");
   }
   function updateSplitExplainer() {
-    var help = SPLIT_HELP[$("splitMode").value] || SPLIT_HELP.smart;
+    var help = yilin ? {title: "固定三块", badge: "译林七上", description: "用校内一对一模板。先合并知识，再按用途分练习。", steps: ["知识精讲：词汇 / 语法 / 阅读方法", "即时训练：词汇＋语法", "巩固练习：主题阅读"], note: "读取三类原卷和解析原稿，不调用旧 Splitter。"} : (SPLIT_HELP[$("splitMode").value] || SPLIT_HELP.smart);
     setText("splitTitle", help.title); setText("splitBadge", help.badge); setText("splitDescription", help.description); setText("splitNote", help.note);
     $("splitExplainer").dataset.mode = $("splitMode").value;
     var steps = $("splitSteps"); steps.replaceChildren();
@@ -221,6 +241,7 @@
     updatePairing(); refreshIcons(list);
   }
   function updatePairing() {
+    if (yilin) { setText("pairingNote", state.files.length ? "按专题匹配原卷和解析，各生成一份 Word。" : "请选择 Unit 1 原下载 ZIP"); return; }
     var docs = state.files.filter(function (file) { return file.name.toLowerCase().endsWith(".docx"); }).length;
     var zips = state.files.length - docs, text = "";
     if (!state.files.length) text = "尚未添加素材";

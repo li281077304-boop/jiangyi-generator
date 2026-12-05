@@ -10,3 +10,5 @@
 **/outputs/
 **/生成讲义结果/
 *.tmp
+
+.yilin-env/

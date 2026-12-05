@@ -19,3 +19,21 @@ python3 merge.py -o ~/Downloads 单元1.zip 单元2.zip
 ```
 
 需保留仓库中的 `v1.2-xml-experiment/res/app`，程序仅复用其中的 Word 内容迁移和结构校验，不依赖原工作台、Word COM、API 或任何付费模型。输入是此系列的 DOCX 或 ZIP，不是通用讲义解析器。
+
+## 试用：原 Flash 工作台（一对一样张）
+
+在独立分支上复用原工作台的上传区、模板预览、生成记录和下载流程。当前仅开放 Unit 1，固定使用校内一对一模板：
+
+1. 知识精讲：重点词汇、语法知识、主题阅读方法。
+2. 即时训练：词汇与语法，保留原题号。
+3. 巩固练习：完整主题阅读原组题。
+
+教师版直接使用三套解析素材，学生版使用三套原卷素材。已知素材的知识与练习分界不明确时停止，不猜段落归属。两套资料分别保留图片与表格。知识与两块训练使用模板标题样式，训练块分别另起页。不会改旧版直拼产物。
+
+```sh
+python3 -m venv ../.yilin-env
+../.yilin-env/bin/python -m pip install -r workbench-requirements.txt
+../.yilin-env/bin/python workbench.py --output ./results --open
+```
+
+工作台仅监听 `127.0.0.1`，不需要联网生成或上传到第三方。素材只在生成期间暂存，生成记录和两个 Word 保存在指定目录。
