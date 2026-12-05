@@ -3,7 +3,8 @@ from tempfile import TemporaryDirectory
 import unittest
 from docx import Document
 from merge import EDITIONS, InputError, TOPICS
-from template_sample import BLOCKS, sample, split, text
+from docx.oxml.ns import qn
+from template_sample import MODULES, TEMPLATE, sample, split, text
 
 
 class TemplateSampleTest(unittest.TestCase):
@@ -25,17 +26,29 @@ class TemplateSampleTest(unittest.TestCase):
             for p in sorted(out.glob("*.docx")):
                 d = Document(p)
                 assert "七年级" in d.tables[0].rows[0].cells[-1].text
-                nodes = list(d.element.body)
-                bounds = [next(i for i,b in enumerate(nodes) if text(b)==title) for _,title in BLOCKS]
-                chunks = [" ".join(text(b) for b in nodes[a:i]) for a,i in zip(bounds, bounds[1:]+[len(nodes)])]
+                original = Document(TEMPLATE).tables[0]
+                self.assertEqual(len(d.tables), 1)
+                self.assertEqual(len(d.tables[0].rows), len(original.rows))
+                self.assertEqual(
+                    [(x.tag, dict(x.attrib)) for x in d.tables[0]._tbl.tblPr.find(qn("w:tblBorders"))],
+                    [(x.tag, dict(x.attrib)) for x in original._tbl.tblPr.find(qn("w:tblBorders"))],
+                )
+                cell = d.tables[0].rows[-1].cells[0]
+                self.assertEqual(len(cell.tables), 3)
+                self.assertEqual(tuple(p.text for p in cell.paragraphs if p.text in MODULES), MODULES)
+                self.assertEqual(sum(1 for n in cell._tc.iter(qn("w:drawing"))), 6)
+                nodes = list(cell._tc)
+                bounds = [next(i for i,b in enumerate(nodes) if text(b)==title) for title in MODULES]
+                sections = [" ".join(text(b) for b in nodes[a:i]) for a,i in zip(bounds, bounds[1:]+[len(nodes)])]
+                chunks = [sections[i] for i in (2, 3, 5)]
+                for i in (0, 1, 4):
+                    self.assertNotIn("题目", sections[i])
                 self.assertNotIn("题目", chunks[0])
                 self.assertIn("语法知识题目", chunks[1])
                 self.assertIn("重点词汇题目", chunks[1])
                 self.assertNotIn("主题阅读题目", chunks[1])
                 self.assertIn("主题阅读题目", chunks[2])
                 self.assertEqual(sum(c.count("【解析】") for c in chunks), 3 if "解析版" in p.name else 0)
-                self.assertTrue(all(nodes[i].pPr.numPr is None for i in bounds))
-                self.assertTrue(all(nodes[i].pPr.pageBreakBefore.val for i in bounds[1:]))
 
     def test_missing_boundary_rejected(self):
         d = Document()

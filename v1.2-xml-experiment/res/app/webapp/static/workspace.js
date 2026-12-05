@@ -180,7 +180,7 @@
     setText("filenamePreview", $("academicYear").value + "_" + $("gradeSelect").value + "_" + state.selectedSubject + "_专题名_" + $("handoutType").value + "_教师版.docx");
   }
   function updateSplitExplainer() {
-    var help = yilin ? {title: "固定三块", badge: "译林七上", description: "用校内一对一模板。先合并知识，再按用途分练习。", steps: ["知识精讲：词汇 / 语法 / 阅读方法", "即时训练：词汇＋语法", "巩固练习：主题阅读"], note: "读取三类原卷和解析原稿，不调用旧 Splitter。"} : (SPLIT_HELP[$("splitMode").value] || SPLIT_HELP.smart);
+    var help = yilin ? {title: "原模板六栏 · 素材三块", badge: "译林七上", description: "保留校内一对一模板的大框线和六个模块，素材填入第三、四、六栏。", steps: ["知识精讲：词汇 / 语法 / 阅读方法", "即时训练：词汇＋语法", "巩固练习：主题阅读"], note: "读取三类原卷和解析原稿，不调用旧 Splitter。"} : (SPLIT_HELP[$("splitMode").value] || SPLIT_HELP.smart);
     setText("splitTitle", help.title); setText("splitBadge", help.badge); setText("splitDescription", help.description); setText("splitNote", help.note);
     $("splitExplainer").dataset.mode = $("splitMode").value;
     var steps = $("splitSteps"); steps.replaceChildren();

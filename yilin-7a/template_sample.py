@@ -1,6 +1,5 @@
 """Fill the team's 1-to-1 template from the fixed Yilin Unit 1 format."""
 from collections import Counter
-from copy import deepcopy
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
@@ -9,7 +8,6 @@ from docx import Document
 from docx.enum.style import WD_STYLE_TYPE
 from docx.oxml.ns import qn
 from docx.shared import Pt
-from docx.text.paragraph import Paragraph
 from merge import (
     BlockImporter, EDITIONS, InputError, TOPICS, body, discover, ensure_numbering_part,
     images, plan, validate_package,
@@ -17,10 +15,15 @@ from merge import (
 
 TEMPLATE = (Path(__file__).resolve().parents[1] /
             "v1.1-stable/res/app/2025+1v1讲义模板(2).docx")
-BLOCKS = (
-    ("知识精讲&例题讲解", "一、知识精讲"),
-    ("即时训练", "二、即时训练｜词汇与语法"),
-    ("六、巩固练习", "三、巩固练习｜主题阅读"),
+MODULES = (
+    "一、课堂启动", "二、知识回顾", "知识精讲&例题讲解",
+    "即时训练", "五、归纳总结", "六、巩固练习",
+)
+INSERTIONS = (
+    (2, (("重点词汇", 0, "重点词汇"), ("语法知识", 0, "语法知识"),
+         ("主题阅读", 0, "主题阅读方法"))),
+    (3, (("重点词汇", 1, "词汇练习"), ("语法知识", 1, "语法练习"))),
+    (5, (("主题阅读", 1, "主题阅读"),)),
 )
 
 
@@ -82,15 +85,28 @@ def one_edition(items, edition, title, output):
     fill_cell(form.cell(2, 1), "能用单元词汇和 am / is / are 介绍自己与同学；能从短文定位人物信息。")
     fill_cell(form.cell(3, 1), "be 动词与主语一致；用原文细节判断人物特点。")
 
-    placeholder = form.rows[-1]
-    model_paragraphs = {
-        p.text.strip(): deepcopy(p._p) for p in placeholder.cells[0].paragraphs
-        if p.text.strip() in {pair[0] for pair in BLOCKS}
-    }
-    if len(model_paragraphs) != 3:
-        raise InputError("一对一模板的栏目已变更，不能按旧位置填入。")
-    placeholder._tr.getparent().remove(placeholder._tr)
-    dst = target.element.body
+    # The original template is one bordered table, with all six modules
+    # inside its final merged cell. Keep that cell, dividers and numbering.
+    teaching = form.rows[-1].cells[0]
+    module_paragraphs = [p for p in teaching.paragraphs if p.text.strip() in MODULES]
+    if tuple(p.text.strip() for p in module_paragraphs) != MODULES:
+        raise InputError("一对一模板的六个栏位已变更，未写入。")
+    for paragraph in module_paragraphs:
+        paragraph.paragraph_format.keep_with_next = True
+
+    # Keep the template's dividers and a small editable space in the three
+    # unfilled sections, rather than carrying over dozens of placeholder lines.
+    children = list(teaching._tc)
+    for index in (0, 1, 4):
+        start = children.index(module_paragraphs[index]._p)
+        stop = children.index(module_paragraphs[index+1]._p)
+        blanks = [b for b in children[start+1:stop]
+                  if b.tag == qn("w:p") and not text(b)
+                  and not any(e.tag in {qn("w:drawing"), qn("w:pict"),
+                                       qn("w:bookmarkStart"), qn("w:bookmarkEnd")}
+                              for e in b.iter())]
+        for b in blanks[2:]:
+            teaching._tc.remove(b)
 
     style = target.styles.add_style("Yilin Topic", WD_STYLE_TYPE.PARAGRAPH)
     style.base_style = target.styles["Normal"]
@@ -113,34 +129,18 @@ def one_edition(items, edition, title, output):
             raise InputError(f"{topic}·{edition}：迁移后正文、表格或图片与原件不一致。")
         payloads[topic] = (imported[:len(knowledge)], imported[len(knowledge):])
 
-    def heading(index, break_first):
-        original, label = BLOCKS[index]
-        node = model_paragraphs[original]
-        dst.insert_element_before(node, "w:sectPr")
-        p = Paragraph(node, target)
-        props = node.get_or_add_pPr()
-        if props.numPr is not None:
-            props.remove(props.numPr)
-        p.runs[0].text = label
-        for extra in p.runs[1:]:
-            extra.text = ""
-        p.paragraph_format.keep_with_next = True
-        p.paragraph_format.page_break_before = break_first
+    for module_index, specs in INSERTIONS:
+        # Insert immediately after the retained module heading, so the
+        # existing decorative divider still closes the section.
+        anchor = module_paragraphs[module_index]._p
+        for topic, side, label in specs:
+            subtitle = teaching.add_paragraph(label, style=style)
+            anchor.addnext(subtitle._p)
+            anchor = subtitle._p
+            for block in payloads[topic][side]:
+                anchor.addnext(block)
+                anchor = block
 
-    def include(topic, side, subheading=None):
-        if subheading:
-            target.add_paragraph(subheading, style=style)
-        for block in payloads[topic][side]:
-            dst.insert_element_before(block, "w:sectPr")
-
-    heading(0, False)
-    for topic, label in zip(TOPICS, ("重点词汇", "语法知识", "主题阅读方法")):
-        include(topic, 0, label)
-    heading(1, True)
-    for topic in TOPICS[:2]:
-        include(topic, 1, topic)
-    heading(2, True)
-    include(TOPICS[2], 1)
     note = target.add_paragraph("素材来源：学科网《七年级英语知识点梳理与巩固（译林版2024）》Unit 1。")
     note.paragraph_format.space_before = Pt(9)
     note.runs[0].font.size = Pt(9)

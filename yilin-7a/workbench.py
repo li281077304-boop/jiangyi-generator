@@ -109,7 +109,7 @@ def create_app(root):
                         for p in sorted(staged.glob("*.docx")):
                             z.write(p, p.name)
                     updated = dict(status="done", progress=2, produced=2,
-                                   has_result=True, stage="一对一模板 · 两份 Word",
+                                   has_result=True, stage="一对一六模块模板 · 两份 Word",
                                    items=[dict(topic="Unit 1 This is me", teacher="完成", student="完成")])
                     with lock:
                         state = {**jobs[job_id], **updated}
